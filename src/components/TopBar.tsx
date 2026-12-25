@@ -9,11 +9,13 @@ import {
   Magnet,
   Maximize2,
   Move,
+  PanelLeft,
   Play,
   Plus,
   Redo2,
   RotateCw,
   Save,
+  SlidersHorizontal,
   Square,
   Undo2,
   Upload,
@@ -49,6 +51,10 @@ interface TopBarProps {
   onExportObj: () => void;
   onExportJson: () => void;
   onImportFiles: (files: FileList) => void;
+  onToggleLeftDrawer?: () => void;
+  onToggleRightDrawer?: () => void;
+  leftDrawerOpen?: boolean;
+  rightDrawerOpen?: boolean;
 }
 
 const PRIMITIVE_ITEMS: Array<{ kind: PrimitiveKind; label: string }> = [
@@ -87,15 +93,33 @@ export const TopBar: React.FC<TopBarProps> = ({
   onExportObj,
   onExportJson,
   onImportFiles,
+  onToggleLeftDrawer,
+  onToggleRightDrawer,
+  leftDrawerOpen,
+  rightDrawerOpen,
 }) => {
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <header className="relative z-30 flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#151821] px-3 select-none">
-      {/* Left: Brand & Project Title */}
-      <div className="flex items-center gap-2.5 min-w-0">
+    <header className="relative z-30 flex h-11 sm:h-12 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#151821] px-2 sm:px-3 select-none">
+      {/* Left: Drawer Toggle, Brand & Project Title */}
+      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+        {onToggleLeftDrawer && (
+          <button
+            onClick={onToggleLeftDrawer}
+            className={`lg:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+              leftDrawerOpen
+                ? 'border-orange-500/50 bg-orange-500/20 text-orange-300'
+                : 'border-white/10 bg-[#1c202c] text-slate-300'
+            }`}
+            title="AI Generate & Scene"
+          >
+            <PanelLeft className="h-4 w-4" />
+          </button>
+        )}
+
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-amber-600 shadow-lg shadow-orange-500/20">
           <Box className="h-4 w-4 text-white" />
         </div>
@@ -111,7 +135,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <input
           value={projectName}
           onChange={(e) => onRenameProject(e.target.value)}
-          className="max-w-[130px] sm:max-w-[175px] truncate rounded bg-transparent px-1.5 py-0.5 text-xs font-medium text-slate-200 hover:bg-white/5 focus:bg-[#0d1017] focus:outline-none focus:ring-1 focus:ring-orange-500/60"
+          className="hidden sm:block max-w-[120px] md:max-w-[165px] xl:max-w-[220px] truncate rounded bg-transparent px-1.5 py-0.5 text-xs font-medium text-slate-200 hover:bg-white/5 focus:bg-[#0d1017] focus:outline-none focus:ring-1 focus:ring-orange-500/60"
           title="Klik untuk ganti nama proyek"
         />
 
@@ -306,10 +330,11 @@ export const TopBar: React.FC<TopBarProps> = ({
               setShowExportMenu((v) => !v);
               setShowAddMenu(false);
             }}
-            className="flex items-center gap-1 rounded-lg bg-orange-500 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-orange-400"
+            className="flex items-center gap-1 rounded-lg bg-orange-500 px-2 sm:px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-orange-400"
+            title="Download / Export 3D"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Download</span>
+            <span className="hidden sm:inline">Download</span>
             <ChevronDown className="h-3 w-3 opacity-80" />
           </button>
           {showExportMenu && (
@@ -351,6 +376,20 @@ export const TopBar: React.FC<TopBarProps> = ({
             </>
           )}
         </div>
+
+        {onToggleRightDrawer && (
+          <button
+            onClick={onToggleRightDrawer}
+            className={`lg:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+              rightDrawerOpen
+                ? 'border-orange-500/50 bg-orange-500/20 text-orange-300'
+                : 'border-white/10 bg-[#1c202c] text-slate-300'
+            }`}
+            title="Inspector & Properti"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </button>
+        )}
       </div>
     </header>
   );

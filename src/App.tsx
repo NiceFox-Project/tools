@@ -90,6 +90,8 @@ export default function App() {
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
   const [lastSavedText, setLastSavedText] = useState('Tersimpan lokal');
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
+  const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
   const [savedProjects, setSavedProjects] = useState<SavedProjectMeta[]>(() => listSavedProjects());
 
   const [logs, setLogs] = useState<ConsoleEntry[]>([
@@ -510,7 +512,7 @@ export default function App() {
   const selectedNode = doc.objects.find((o) => o.id === selectedId) ?? null;
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0e1015] text-slate-100">
+    <div className="flex h-dvh w-screen flex-col overflow-hidden bg-[#0e1015] text-slate-100">
       <TopBar
         projectName={doc.name}
         onRenameProject={(name) => setDoc((prev) => ({ ...prev, name }))}
@@ -549,31 +551,61 @@ export default function App() {
         onExportObj={handleExportObj}
         onExportJson={handleExportJson}
         onImportFiles={(files) => void handleImportFiles(files)}
+        onToggleLeftDrawer={() => {
+          setLeftDrawerOpen((v) => !v);
+          setRightDrawerOpen(false);
+        }}
+        onToggleRightDrawer={() => {
+          setRightDrawerOpen((v) => !v);
+          setLeftDrawerOpen(false);
+        }}
+        leftDrawerOpen={leftDrawerOpen}
+        rightDrawerOpen={rightDrawerOpen}
       />
 
-      {/* Main 3-pane studio workspace */}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
-        <LeftSidebar
-          objects={doc.objects}
-          selectedId={selectedId}
-          onSelect={(id) => {
-            setSelectedId(id);
-            setSelectedPartId(null);
-          }}
-          onToggleVisible={(id) =>
-            handleUpdateNode(id, (n) => ({ ...n, visible: !n.visible }))
-          }
-          onDuplicate={handleDuplicateNode}
-          onDelete={handleDeleteNode}
-          aiConfig={aiConfig}
-          onChangeAiConfig={setAiConfig}
-          aiHistory={aiHistory}
-          onGenerateAi={handleGenerateAi}
-          onReuseAiRecord={handleReuseAiRecord}
-          isGenerating={isGenerating}
-          genProgress={genProgress}
-        />
+      {/* Main responsive workspace: 3-pane on lg+, slide-over drawers on mobile & tablet */}
+      <div className="relative flex flex-1 min-h-0 overflow-hidden">
+        {/* Mobile/Tablet Backdrop */}
+        {(leftDrawerOpen || rightDrawerOpen) && (
+          <div
+            className="fixed inset-0 z-30 bg-black/55 backdrop-blur-[1px] lg:hidden"
+            onClick={() => {
+              setLeftDrawerOpen(false);
+              setRightDrawerOpen(false);
+            }}
+          />
+        )}
 
+        {/* Left Sidebar (AI Generate & Scene Hierarchy) */}
+        <div
+          className={`fixed inset-y-0 left-0 z-40 transition-transform duration-200 ease-out lg:static lg:z-auto lg:translate-x-0 ${
+            leftDrawerOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+          }`}
+        >
+          <LeftSidebar
+            objects={doc.objects}
+            selectedId={selectedId}
+            onSelect={(id) => {
+              setSelectedId(id);
+              setSelectedPartId(null);
+            }}
+            onToggleVisible={(id) =>
+              handleUpdateNode(id, (n) => ({ ...n, visible: !n.visible }))
+            }
+            onDuplicate={handleDuplicateNode}
+            onDelete={handleDeleteNode}
+            aiConfig={aiConfig}
+            onChangeAiConfig={setAiConfig}
+            aiHistory={aiHistory}
+            onGenerateAi={handleGenerateAi}
+            onReuseAiRecord={handleReuseAiRecord}
+            isGenerating={isGenerating}
+            genProgress={genProgress}
+            onClose={() => setLeftDrawerOpen(false)}
+          />
+        </div>
+
+        {/* Center Viewport & Bottom Drawer */}
         <div className="flex flex-1 flex-col min-w-0 min-h-0">
           <Viewport3D
             ref={viewportRef}
@@ -604,19 +636,27 @@ export default function App() {
           />
         </div>
 
-        <InspectorPanel
-          selectedNode={selectedNode}
-          selectedPartId={selectedPartId}
-          environment={doc.environment}
-          onSelectPart={setSelectedPartId}
-          onUpdateNode={handleUpdateNode}
-          onUpdateEnvironment={handleUpdateEnvironment}
-          onDuplicate={handleDuplicateNode}
-          onDelete={handleDeleteNode}
-          onFocus={() => viewportRef.current?.focusSelected()}
-          onDropToGround={handleDropToGround}
-          onExportSelectedGlb={() => void handleExportSelectedGlb()}
-        />
+        {/* Right Sidebar (Inspector) */}
+        <div
+          className={`fixed inset-y-0 right-0 z-40 transition-transform duration-200 ease-out lg:static lg:z-auto lg:translate-x-0 ${
+            rightDrawerOpen ? 'translate-x-0 shadow-2xl' : 'translate-x-full'
+          }`}
+        >
+          <InspectorPanel
+            selectedNode={selectedNode}
+            selectedPartId={selectedPartId}
+            environment={doc.environment}
+            onSelectPart={setSelectedPartId}
+            onUpdateNode={handleUpdateNode}
+            onUpdateEnvironment={handleUpdateEnvironment}
+            onDuplicate={handleDuplicateNode}
+            onDelete={handleDeleteNode}
+            onFocus={() => viewportRef.current?.focusSelected()}
+            onDropToGround={handleDropToGround}
+            onExportSelectedGlb={() => void handleExportSelectedGlb()}
+            onClose={() => setRightDrawerOpen(false)}
+          />
+        </div>
       </div>
 
       <ProjectsModal

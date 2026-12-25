@@ -11,6 +11,7 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  X,
 } from 'lucide-react';
 import type {
   BehaviorProps,
@@ -33,6 +34,7 @@ interface InspectorPanelProps {
   onFocus: () => void;
   onDropToGround: () => void;
   onExportSelectedGlb: () => void;
+  onClose?: () => void;
 }
 
 const SWATCHES = [
@@ -71,13 +73,25 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onFocus,
   onDropToGround,
   onExportSelectedGlb,
+  onClose,
 }) => {
   if (!selectedNode) {
     return (
-      <aside className="flex w-72 shrink-0 flex-col border-l border-white/10 bg-[#151821] overflow-y-auto">
-        <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2.5">
-          <Sun className="h-3.5 w-3.5 text-orange-400" />
-          <span className="text-xs font-semibold text-white">Environment Scene</span>
+      <aside className="flex h-full w-[min(320px,88vw)] lg:w-72 xl:w-80 2xl:w-[340px] shrink-0 flex-col border-l border-white/10 bg-[#151821] overflow-y-auto">
+        <div className="flex items-center justify-between border-b border-white/10 px-3 py-2.5">
+          <div className="flex items-center gap-2">
+            <Sun className="h-3.5 w-3.5 text-orange-400" />
+            <span className="text-xs font-semibold text-white">Environment Scene</span>
+          </div>
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="lg:hidden rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              title="Tutup Inspector"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         <div className="p-3 space-y-4 text-xs">
@@ -225,16 +239,16 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   };
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col border-l border-white/10 bg-[#151821] overflow-y-auto">
+    <aside className="flex h-full w-[min(320px,88vw)] lg:w-72 xl:w-80 2xl:w-[340px] shrink-0 flex-col border-l border-white/10 bg-[#151821] overflow-y-auto">
       {/* Header */}
       <div className="border-b border-white/10 p-3 space-y-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <input
             value={selectedNode.name}
             onChange={(e) =>
               onUpdateNode(selectedNode.id, (n) => ({ ...n, name: e.target.value }))
             }
-            className="studio-input flex-1 px-2 py-1 text-xs font-semibold"
+            className="studio-input min-w-0 flex-1 px-2 py-1 text-xs font-semibold"
           />
           <select
             value={selectedNode.tag}
@@ -251,6 +265,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               )
             )}
           </select>
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="lg:hidden rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              title="Tutup Inspector"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         {selectedNode.aiPrompt && (

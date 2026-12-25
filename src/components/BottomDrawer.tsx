@@ -20,7 +20,9 @@ export const BottomDrawer: React.FC<BottomDrawerProps> = ({
   onClearLogs,
   onAddPreset,
 }) => {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerHeight >= 560 : true
+  );
   const [tab, setTab] = useState<'assets' | 'console'>('assets');
   const [filter, setFilter] = useState<string>('Semua');
 
@@ -32,8 +34,8 @@ export const BottomDrawer: React.FC<BottomDrawerProps> = ({
 
   return (
     <div
-      className={`shrink-0 border-t border-white/10 bg-[#13161f] transition-all duration-200 flex flex-col ${
-        open ? 'h-36' : 'h-8'
+      className={`shrink-0 border-t border-white/10 bg-[#13161f] transition-all duration-200 flex flex-col pb-[env(safe-area-inset-bottom)] ${
+        open ? 'h-32 sm:h-36 2xl:h-40' : 'h-8'
       }`}
     >
       <div className="flex h-8 shrink-0 items-center justify-between border-b border-white/5 px-2.5">

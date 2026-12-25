@@ -11,6 +11,7 @@ import {
   Sparkles,
   Trash2,
   Wand2,
+  X,
 } from 'lucide-react';
 import type {
   AiGenerationRecord,
@@ -33,6 +34,7 @@ interface LeftSidebarProps {
   onReuseAiRecord: (record: AiGenerationRecord) => void;
   isGenerating: boolean;
   genProgress: { percent: number; stage: string };
+  onClose?: () => void;
 }
 
 const QUICK_PROMPTS = [
@@ -67,6 +69,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onReuseAiRecord,
   isGenerating,
   genProgress,
+  onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<'scene' | 'ai'>('ai');
   const [search, setSearch] = useState('');
@@ -85,31 +88,42 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   };
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col border-r border-white/10 bg-[#151821]">
+    <aside className="flex h-full w-[min(320px,88vw)] lg:w-72 xl:w-80 2xl:w-[340px] shrink-0 flex-col border-r border-white/10 bg-[#151821]">
       {/* Tab switcher */}
-      <div className="grid grid-cols-2 border-b border-white/10 p-1.5 gap-1">
-        <button
-          onClick={() => setActiveTab('ai')}
-          className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition ${
-            activeTab === 'ai'
-              ? 'bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/40'
-              : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
-          }`}
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          AI Generate
-        </button>
-        <button
-          onClick={() => setActiveTab('scene')}
-          className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition ${
-            activeTab === 'scene'
-              ? 'bg-white/10 text-white'
-              : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
-          }`}
-        >
-          <Layers className="h-3.5 w-3.5" />
-          Scene ({objects.length})
-        </button>
+      <div className="flex items-center border-b border-white/10 p-1.5 gap-1">
+        <div className="grid flex-1 grid-cols-2 gap-1">
+          <button
+            onClick={() => setActiveTab('ai')}
+            className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition ${
+              activeTab === 'ai'
+                ? 'bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/40'
+                : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            AI Generate
+          </button>
+          <button
+            onClick={() => setActiveTab('scene')}
+            className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition ${
+              activeTab === 'scene'
+                ? 'bg-white/10 text-white'
+                : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            Scene ({objects.length})
+          </button>
+        </div>
+        {onClose && (
+          <button
+            onClick={onClose}
+            className="lg:hidden rounded-md p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+            title="Tutup panel"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {activeTab === 'scene' ? (
