@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   Box,
   ChevronDown,
+  Cpu,
   Download,
   FolderOpen,
   Globe,
@@ -55,6 +56,8 @@ interface TopBarProps {
   onToggleRightDrawer?: () => void;
   leftDrawerOpen?: boolean;
   rightDrawerOpen?: boolean;
+  activeEngineName?: string;
+  onOpenEnginePicker?: () => void;
 }
 
 const PRIMITIVE_ITEMS: Array<{ kind: PrimitiveKind; label: string }> = [
@@ -97,6 +100,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleRightDrawer,
   leftDrawerOpen,
   rightDrawerOpen,
+  activeEngineName,
+  onOpenEnginePicker,
 }) => {
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
@@ -135,9 +140,20 @@ export const TopBar: React.FC<TopBarProps> = ({
         <input
           value={projectName}
           onChange={(e) => onRenameProject(e.target.value)}
-          className="hidden sm:block max-w-[120px] md:max-w-[165px] xl:max-w-[220px] truncate rounded bg-transparent px-1.5 py-0.5 text-xs font-medium text-slate-200 hover:bg-white/5 focus:bg-[#0d1017] focus:outline-none focus:ring-1 focus:ring-orange-500/60"
+          className="hidden sm:block max-w-[115px] md:max-w-[150px] xl:max-w-[200px] truncate rounded bg-transparent px-1.5 py-0.5 text-xs font-medium text-slate-200 hover:bg-white/5 focus:bg-[#0d1017] focus:outline-none focus:ring-1 focus:ring-orange-500/60"
           title="Klik untuk ganti nama proyek"
         />
+
+        {onOpenEnginePicker && (
+          <button
+            onClick={onOpenEnginePicker}
+            className="hidden md:inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#1c202c] px-2 py-1 text-[10px] font-semibold text-orange-300 transition hover:border-orange-500/40 hover:bg-orange-500/15"
+            title="Pilih & bandingkan library / engine 3D"
+          >
+            <Cpu className="h-3 w-3" />
+            <span>{activeEngineName ?? 'Three.js'}</span>
+          </button>
+        )}
 
         <span
           className={`hidden xl:inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] ${

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import { BottomDrawer } from './components/BottomDrawer';
+import { EnginePickerModal } from './components/EnginePickerModal';
 import { InspectorPanel } from './components/InspectorPanel';
 import { LeftSidebar } from './components/LeftSidebar';
 import { ProjectsModal } from './components/ProjectsModal';
 import { TopBar } from './components/TopBar';
 import { Viewport3D, type Viewport3DHandle } from './components/Viewport3D';
 import { generate3DAsset } from './engine/aiGenerator';
+import { getEngineById } from './engine/engineCatalog';
 import {
   exportNodesToGlb,
   exportNodesToObj,
@@ -34,6 +36,7 @@ import {
 } from './engine/storage';
 import {
   DEFAULT_ENVIRONMENT,
+  DEFAULT_MATERIAL,
   createId,
   type AiGenerationRecord,
   type AiProviderConfig,
@@ -90,6 +93,7 @@ export default function App() {
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
   const [lastSavedText, setLastSavedText] = useState('Tersimpan lokal');
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const [enginePickerOpen, setEnginePickerOpen] = useState(false);
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
   const [savedProjects, setSavedProjects] = useState<SavedProjectMeta[]>(() => listSavedProjects());
@@ -510,6 +514,47 @@ export default function App() {
   };
 
   const selectedNode = doc.objects.find((o) => o.id === selectedId) ?? null;
+  const activeEngine = getEngineById(doc.preferredEngineId);
+
+  const handleTogglePartVisible = (nodeId: string, partId: string) => {
+    handleUpdateNode(nodeId, (node) => ({
+      ...node,
+      parts: node.parts?.map((p) => (p.id === partId ? { ...p, visible: !p.visible } : p)),
+    }));
+  };
+
+  const handleAddPartToNode = (nodeId: string) => {
+    let createdPartId = '';
+    commitDoc((prev) => ({
+      ...prev,
+      objects: prev.objects.map((node) => {
+        if (node.id !== nodeId) return node;
+        const count = (node.parts?.length ?? 0) + 1;
+        const newPartId = createId('part');
+        createdPartId = newPartId;
+        const newPart = {
+          id: newPartId,
+          name: `Bagian ${count}`,
+          primitive: 'box' as const,
+          position: [0, 0.5 + (count % 3) * 0.35, 0] as Vec3,
+          rotation: [0, 0, 0] as Vec3,
+          scale: [0.4, 0.4, 0.4] as Vec3,
+          material: { ...DEFAULT_MATERIAL, color: node.material.color },
+          visible: true,
+        };
+        return {
+          ...node,
+          kind: 'group',
+          parts: [...(node.parts ?? []), newPart],
+        };
+      }),
+    }));
+    if (createdPartId) {
+      setSelectedId(nodeId);
+      setSelectedPartId(createdPartId);
+      addLog('success', 'Bagian baru ditambahkan ke layer grup.');
+    }
+  };
 
   return (
     <div className="flex h-dvh w-screen flex-col overflow-hidden bg-[#0e1015] text-slate-100">
@@ -561,6 +606,8 @@ export default function App() {
         }}
         leftDrawerOpen={leftDrawerOpen}
         rightDrawerOpen={rightDrawerOpen}
+        activeEngineName={activeEngine.shortName}
+        onOpenEnginePicker={() => setEnginePickerOpen(true)}
       />
 
       {/* Main responsive workspace: 3-pane on lg+, slide-over drawers on mobile & tablet */}
@@ -576,7 +623,7 @@ export default function App() {
           />
         )}
 
-        {/* Left Sidebar (AI Generate & Scene Hierarchy) */}
+        {/* Left Sidebar (Scene Hierarchy & AI Generate) */}
         <div
           className={`fixed inset-y-0 left-0 z-40 transition-transform duration-200 ease-out lg:static lg:z-auto lg:translate-x-0 ${
             leftDrawerOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
@@ -585,13 +632,16 @@ export default function App() {
           <LeftSidebar
             objects={doc.objects}
             selectedId={selectedId}
-            onSelect={(id) => {
+            selectedPartId={selectedPartId}
+            onSelect={(id, partId = null) => {
               setSelectedId(id);
-              setSelectedPartId(null);
+              setSelectedPartId(partId ?? null);
             }}
             onToggleVisible={(id) =>
               handleUpdateNode(id, (n) => ({ ...n, visible: !n.visible }))
             }
+            onTogglePartVisible={handleTogglePartVisible}
+            onAddPartToNode={handleAddPartToNode}
             onDuplicate={handleDuplicateNode}
             onDelete={handleDeleteNode}
             aiConfig={aiConfig}
@@ -658,6 +708,17 @@ export default function App() {
           />
         </div>
       </div>
+
+      <EnginePickerModal
+        open={enginePickerOpen}
+        selectedEngineId={activeEngine.id}
+        onSelect={(engineId) => {
+          const eng = getEngineById(engineId);
+          setDoc((prev) => ({ ...prev, preferredEngineId: eng.id }));
+          addLog('success', `Target engine diubah ke ${eng.name} (rekomendasi export: .${eng.recommendedExport}).`);
+        }}
+        onClose={() => setEnginePickerOpen(false)}
+      />
 
       <ProjectsModal
         open={projectsOpen}

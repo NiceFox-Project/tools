@@ -100,6 +100,7 @@ export interface SceneDocument {
   id: string;
   name: string;
   updatedAt: string;
+  preferredEngineId?: string;
   environment: SceneEnvironment;
   objects: SceneNode[];
 }

@@ -1,11 +1,15 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  ArrowUpDown,
   Box,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Eye,
   EyeOff,
   History,
   Layers,
+  Plus,
   Search,
   Settings2,
   Sparkles,
@@ -13,6 +17,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { estimateNodeTriangles } from '../engine/engineCatalog';
 import type {
   AiGenerationRecord,
   AiProviderConfig,
@@ -23,8 +28,11 @@ import type {
 interface LeftSidebarProps {
   objects: SceneNode[];
   selectedId: string | null;
-  onSelect: (id: string | null) => void;
+  selectedPartId?: string | null;
+  onSelect: (id: string | null, partId?: string | null) => void;
   onToggleVisible: (id: string) => void;
+  onTogglePartVisible?: (nodeId: string, partId: string) => void;
+  onAddPartToNode?: (nodeId: string) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
   aiConfig: AiProviderConfig;
@@ -58,8 +66,11 @@ const STYLES: Array<{ id: AiStyle; label: string }> = [
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   objects,
   selectedId,
+  selectedPartId = null,
   onSelect,
   onToggleVisible,
+  onTogglePartVisible,
+  onAddPartToNode,
   onDuplicate,
   onDelete,
   aiConfig,
@@ -71,15 +82,36 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   genProgress,
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<'scene' | 'ai'>('ai');
+  const [activeTab, setActiveTab] = useState<'scene' | 'ai'>('scene');
   const [search, setSearch] = useState('');
+  const [sortKey, setSortKey] = useState<'order' | 'name' | 'weight' | 'parts'>('order');
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [prompt, setPrompt] = useState('');
   const [style, setStyle] = useState<AiStyle>('stylized');
   const [showSettings, setShowSettings] = useState(false);
 
-  const filteredObjects = objects.filter((o) =>
-    o.name.toLowerCase().includes(search.trim().toLowerCase())
-  );
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const filteredObjects = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = objects.filter((o) => {
+      if (!q) return true;
+      if (o.name.toLowerCase().includes(q)) return true;
+      return Boolean(o.parts?.some((p) => p.name.toLowerCase().includes(q)));
+    });
+    if (sortKey === 'name') {
+      return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    }
+    if (sortKey === 'weight') {
+      return [...list].sort((a, b) => estimateNodeTriangles(b) - estimateNodeTriangles(a));
+    }
+    if (sortKey === 'parts') {
+      return [...list].sort((a, b) => (b.parts?.length ?? 1) - (a.parts?.length ?? 1));
+    }
+    return list;
+  }, [objects, search, sortKey]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,91 +160,193 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
       {activeTab === 'scene' ? (
         <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="p-2.5 border-b border-white/5">
+          <div className="p-2.5 border-b border-white/5 space-y-2">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari objek di scene..."
+                placeholder="Cari objek / layer..."
                 className="studio-input w-full py-1.5 pl-8 pr-2.5 text-xs"
               />
+            </div>
+            <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+              <span className="inline-flex items-center gap-1">
+                <ArrowUpDown className="h-3 w-3 text-slate-500" />
+                Urutkan
+              </span>
+              <select
+                value={sortKey}
+                onChange={(e) => setSortKey(e.target.value as 'order' | 'name' | 'weight' | 'parts')}
+                className="studio-input px-2 py-0.5 text-[10px] font-medium"
+              >
+                <option value="order">Urutan Layer</option>
+                <option value="weight">Berat Render (Tris)</option>
+                <option value="parts">Jumlah Bagian</option>
+                <option value="name">Nama (A–Z)</option>
+              </select>
             </div>
           </div>
 
           <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5">
             {filteredObjects.length === 0 ? (
-              <div className="px-3 py-8 text-center text-xs text-slate-500">
-                Belum ada objek. Tambahkan dari toolbar atau generate dengan AI.
+              <div className="px-3 py-8 text-center text-xs text-slate-500 space-y-1">
+                <p className="font-medium text-slate-400">Scene kosong</p>
+                <p className="text-[11px]">Tambahkan objek dari tombol <strong className="text-slate-300">Tambah</strong>, <strong className="text-slate-300">Asset Library</strong>, atau <strong className="text-slate-300">AI Generate</strong>.</p>
               </div>
             ) : (
               filteredObjects.map((obj) => {
-                const isSelected = obj.id === selectedId;
+                const isSelected = obj.id === selectedId && !selectedPartId;
+                const hasParts = Boolean(obj.parts && obj.parts.length > 0);
+                const isExpanded = Boolean(expandedIds[obj.id]);
+                const tris = estimateNodeTriangles(obj);
+
                 return (
-                  <div
-                    key={obj.id}
-                    onClick={() => onSelect(obj.id)}
-                    className={`group flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition ${
-                      isSelected
-                        ? 'bg-orange-500/20 text-orange-100 ring-1 ring-orange-500/40'
-                        : 'text-slate-300 hover:bg-white/5'
-                    }`}
-                  >
-                    {obj.category === 'ai' ? (
-                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                    ) : (
-                      <Box className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className={`truncate font-medium ${!obj.visible ? 'opacity-45 line-through' : ''}`}>
-                        {obj.name}
+                  <div key={obj.id} className="space-y-0.5">
+                    <div
+                      onClick={() => onSelect(obj.id, null)}
+                      className={`group flex cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-xs transition ${
+                        isSelected
+                          ? 'bg-orange-500/20 text-orange-100 ring-1 ring-orange-500/40'
+                          : obj.id === selectedId
+                          ? 'bg-white/5 text-slate-100'
+                          : 'text-slate-300 hover:bg-white/5'
+                      }`}
+                    >
+                      {/* Expand / collapse chevron for grouped layers */}
+                      {hasParts ? (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleExpand(obj.id);
+                          }}
+                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-white/10 hover:text-white"
+                          title={isExpanded ? 'Tutup layer anak' : 'Buka layer anak'}
+                        >
+                          {isExpanded ? (
+                            <ChevronDown className="h-3 w-3" />
+                          ) : (
+                            <ChevronRight className="h-3 w-3" />
+                          )}
+                        </button>
+                      ) : (
+                        <span className="h-4 w-4 shrink-0" />
+                      )}
+
+                      {obj.category === 'ai' ? (
+                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                      ) : (
+                        <Box className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        <div className={`truncate font-medium ${!obj.visible ? 'opacity-45 line-through' : ''}`}>
+                          {obj.name}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[9px] text-slate-500">
+                          <span>{hasParts ? `${obj.parts?.length} layer` : obj.tag}</span>
+                          <span>· {tris.toLocaleString('id-ID')} tris</span>
+                          {obj.behavior.role !== 'static' && (
+                            <span className="rounded bg-emerald-500/15 px-1 text-emerald-400">
+                              {obj.behavior.role}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
-                        <span>{obj.tag}</span>
-                        {obj.behavior.role !== 'static' && (
-                          <span className="rounded bg-emerald-500/15 px-1 text-emerald-400">
-                            {obj.behavior.role}
-                          </span>
-                        )}
+
+                      <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleVisible(obj.id);
+                          }}
+                          className="rounded p-1 hover:bg-white/10"
+                          title={obj.visible ? 'Sembunyikan' : 'Tampilkan'}
+                        >
+                          {obj.visible ? (
+                            <Eye className="h-3 w-3 text-slate-400" />
+                          ) : (
+                            <EyeOff className="h-3 w-3 text-slate-500" />
+                          )}
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDuplicate(obj.id);
+                          }}
+                          className="rounded p-1 hover:bg-white/10"
+                          title="Duplikat"
+                        >
+                          <Copy className="h-3 w-3 text-slate-400" />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(obj.id);
+                          }}
+                          className="rounded p-1 hover:bg-rose-500/20 hover:text-rose-300"
+                          title="Hapus"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleVisible(obj.id);
-                        }}
-                        className="rounded p-1 hover:bg-white/10"
-                        title={obj.visible ? 'Sembunyikan' : 'Tampilkan'}
-                      >
-                        {obj.visible ? (
-                          <Eye className="h-3 w-3 text-slate-400" />
-                        ) : (
-                          <EyeOff className="h-3 w-3 text-slate-500" />
+                    {/* Stacked nested child layers */}
+                    {hasParts && isExpanded && (
+                      <div className="ml-4 space-y-0.5 border-l border-white/10 pl-2">
+                        {obj.parts!.map((p) => {
+                          const partSelected = obj.id === selectedId && selectedPartId === p.id;
+                          return (
+                            <div
+                              key={p.id}
+                              onClick={() => onSelect(obj.id, p.id)}
+                              className={`group flex cursor-pointer items-center justify-between gap-1.5 rounded-md px-2 py-1 text-[11px] transition ${
+                                partSelected
+                                  ? 'bg-orange-500/25 text-orange-100 ring-1 ring-orange-500/40'
+                                  : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
+                              }`}
+                            >
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <span
+                                  className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/20"
+                                  style={{ backgroundColor: p.material.color }}
+                                />
+                                <span className={`truncate ${!p.visible ? 'opacity-45 line-through' : ''}`}>
+                                  {p.name}
+                                </span>
+                              </div>
+                              {onTogglePartVisible && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onTogglePartVisible(obj.id, p.id);
+                                  }}
+                                  className="rounded p-0.5 opacity-60 hover:bg-white/10 group-hover:opacity-100"
+                                  title={p.visible ? 'Sembunyikan bagian' : 'Tampilkan bagian'}
+                                >
+                                  {p.visible ? (
+                                    <Eye className="h-2.5 w-2.5" />
+                                  ) : (
+                                    <EyeOff className="h-2.5 w-2.5" />
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+
+                        {onAddPartToNode && (
+                          <button
+                            onClick={() => onAddPartToNode(obj.id)}
+                            className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium text-orange-300/80 hover:bg-orange-500/15 hover:text-orange-200"
+                          >
+                            <Plus className="h-3 w-3" />
+                            Tambah Bagian ke Layer
+                          </button>
                         )}
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDuplicate(obj.id);
-                        }}
-                        className="rounded p-1 hover:bg-white/10"
-                        title="Duplikat"
-                      >
-                        <Copy className="h-3 w-3 text-slate-400" />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDelete(obj.id);
-                        }}
-                        className="rounded p-1 hover:bg-rose-500/20 hover:text-rose-300"
-                        title="Hapus"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </div>
+                      </div>
+                    )}
                   </div>
                 );
               })

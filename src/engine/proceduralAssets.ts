@@ -558,15 +558,9 @@ export function createStarterScene(): SceneDocument {
   return {
     version: 1,
     id: createId('proj'),
-    name: 'Proyek Pertama NiceFox',
+    name: 'Proyek Baru',
     updatedAt: new Date().toISOString(),
     environment: { ...DEFAULT_ENVIRONMENT },
-    objects: [
-      buildHumanoid([0, 0, 0], { name: 'Karakter Utama', primaryColor: '#3b82f6', style: 'stylized', category: 'preset' }),
-      buildPineTree([-3.4, 0, -2.2], { name: 'Pohon Cemara A', primaryColor: '#22c55e', style: 'low-poly', category: 'preset' }),
-      buildPineTree([3.8, 0, -3.0], { name: 'Pohon Cemara B', primaryColor: '#16a34a', style: 'low-poly', category: 'preset' }),
-      buildCrate([2.3, 0.5, 0.9], { name: 'Peti Fisika', primaryColor: '#d97706', category: 'preset' }),
-      buildCrystal([-2.5, 0, 1.5], { name: 'Kristal Energi', primaryColor: '#a855f7', style: 'low-poly', category: 'preset' }),
-    ],
+    objects: [],
   };
 }
