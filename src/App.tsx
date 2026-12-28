@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Viewport from './ui/Viewport';
 import { loadActiveScene } from './engine/storage';
-import { DEFAULT_BEHAVIOR, DEFAULT_ENVIRONMENT, DEFAULT_MATERIAL, type SceneDocument } from './types/scene';
+import { DEFAULT_BEHAVIOR, DEFAULT_ENVIRONMENT, DEFAULT_MATERIAL, createId, type PrimitiveKind, type SceneDocument, type SceneNode, type TransformMode } from './types/scene';
 
 const sample: SceneDocument = {
   version: 1, id: 'contoh', name: 'Scene baru', updatedAt: new Date().toISOString(), environment: DEFAULT_ENVIRONMENT,
@@ -10,10 +10,36 @@ const sample: SceneDocument = {
 };
 
 export default function App() {
-  const [doc] = useState(() => loadActiveScene() ?? sample);
+  const [history, setHistory] = useState(() => ({ past: [] as SceneDocument[], doc: loadActiveScene() ?? sample, future: [] as SceneDocument[] }));
+  const doc = history.doc;
+  const [mode, setMode] = useState<TransformMode>('translate');
+  const commit = (objects: SceneNode[]) =>
+    setHistory((h) => ({ past: [...h.past.slice(-49), h.doc], doc: { ...h.doc, objects }, future: [] }));
+  const undo = () => setHistory((h) => h.past.length
+    ? { past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [h.doc, ...h.future] } : h);
+  const redo = () => setHistory((h) => h.future.length
+    ? { past: [...h.past, h.doc], doc: h.future[0], future: h.future.slice(1) } : h);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [treeOpen, setTreeOpen] = useState(false);
   const selected = doc.objects.find((o) => o.id === selectedId);
+
+  const add = (primitive: PrimitiveKind, name: string) => {
+    const node: SceneNode = { ...sample.objects[0], id: createId(), name, primitive, position: [(doc.objects.length % 3) * 1.2 - 1.2, 0.5, 1.5] };
+    commit([...doc.objects, node]);
+    setSelectedId(node.id);
+  };
+  const remove = () => { if (selected) { commit(doc.objects.filter((o) => o.id !== selected.id)); setSelectedId(null); } };
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); (e.shiftKey ? redo : undo)(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); }
+      else if (k === 'delete') remove();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
 
   return (
     <div className="app">
@@ -25,7 +51,19 @@ export default function App() {
         <h2>Hierarki</h2>
         <p>{doc.objects.length} objek. Daftarnya dibuat di tahap 3.</p>
       </aside>
-      <Viewport doc={doc} selectedId={selectedId} onSelect={setSelectedId} />
+      <Viewport doc={doc} selectedId={selectedId} onSelect={setSelectedId} mode={mode}
+        onTransform={(id, patch) => commit(doc.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)))} />
+      <nav className="bar" aria-label="Toolbar">
+        {([['translate', 'Geser'], ['rotate', 'Putar'], ['scale', 'Skala']] as const).map(([m, label]) => (
+          <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>
+        ))}
+        <button onClick={undo} disabled={!history.past.length}>Undo</button>
+        <button onClick={redo} disabled={!history.future.length}>Redo</button>
+        <button onClick={() => add('box', 'Kubus')}>+ Kubus</button>
+        <button onClick={() => add('sphere', 'Bola')}>+ Bola</button>
+        <button onClick={() => add('cylinder', 'Silinder')}>+ Silinder</button>
+        <button onClick={remove} disabled={!selected}>Hapus</button>
+      </nav>
       {selected && (
         <aside className="panel inspect">
           <h2>{selected.name}</h2>
