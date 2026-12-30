@@ -1,0 +1,6 @@
+.app .top{z-index:3}
+.top .file{margin-left:auto;background:none;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 12px;font:inherit}
+.top .file~.toggle{margin-left:0}
+.menu{position:fixed;top:52px;right:8px;max-height:70dvh;overflow:auto;display:flex;flex-direction:column;min-width:220px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;font-weight:400;font-size:14px}
+.menu button,.menu label{background:none;border:0;color:var(--text);text-align:left;padding:11px 12px;border-radius:8px;font:inherit;cursor:pointer}
+.menu p{margin:4px 12px;color:var(--fox);white-space:normal}
