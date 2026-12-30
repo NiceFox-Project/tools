@@ -32,9 +32,16 @@ export default function Viewport({ doc, selectedId, onSelect, mode, onTransform 
     const tc = new TransformControls(camera, renderer.domElement);
     gizmo.current = tc;
     let usedGizmo = false;
+    let start = { x: 0, y: 0 }, last = start;
+    const from = new THREE.Vector3();
+    renderer.domElement.addEventListener('pointermove', (e) => { last = { x: e.clientX, y: e.clientY }; });
     tc.addEventListener('dragging-changed', (e) => { controls.enabled = !e.value; });
-    tc.addEventListener('objectChange', () => outline.current?.update());
-    tc.addEventListener('mouseDown', () => { usedGizmo = true; });
+    tc.addEventListener('objectChange', () => {
+      // Skala seragam bawaan three.js melonjak kalau diseret dari titik tengah, jadi dihitung dari jarak geser.
+      if (tc.mode === 'scale' && tc.axis === 'XYZ') tc.object!.scale.copy(from).multiplyScalar(Math.exp((last.x - start.x - last.y + start.y) / 150));
+      outline.current?.update();
+    });
+    tc.addEventListener('mouseDown', () => { usedGizmo = true; from.copy(tc.object!.scale); });
     tc.addEventListener('mouseUp', () => {
       const o = tc.object;
       if (!o) return;
@@ -64,7 +71,6 @@ export default function Viewport({ doc, selectedId, onSelect, mode, onTransform 
     });
     resize.observe(el);
 
-    let start = { x: 0, y: 0 };
     const ray = new THREE.Raycaster();
     const down = (e: PointerEvent) => { start = { x: e.clientX, y: e.clientY }; };
     const up = (e: PointerEvent) => {

@@ -109,6 +109,7 @@ def stage3(page):
 
 def opener(browser, url):
     def page(w=390, h=760, storage=None):
+        for x in browser.contexts: x.close()
         c = browser.new_context(viewport={'width': w, 'height': h})
         if storage is not None:
             c.add_init_script(f'localStorage.setItem({json.dumps(KEY)}, {json.dumps(storage)})')

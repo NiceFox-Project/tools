@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Viewport from './ui/Viewport';
+import Hierarchy from './ui/Hierarchy';
+import './ui/panels.css';
 import { loadActiveScene } from './engine/storage';
-import { DEFAULT_BEHAVIOR, DEFAULT_ENVIRONMENT, DEFAULT_MATERIAL, createId, type PrimitiveKind, type SceneDocument, type SceneNode, type TransformMode } from './types/scene';
+import { DEFAULT_BEHAVIOR, DEFAULT_ENVIRONMENT, DEFAULT_MATERIAL, createId, type PrimitiveKind, type SceneDocument, type SceneNode, type TransformMode, type Vec3 } from './types/scene';
 
 const sample: SceneDocument = {
   version: 1, id: 'contoh', name: 'Scene baru', updatedAt: new Date().toISOString(), environment: DEFAULT_ENVIRONMENT,
@@ -12,6 +14,8 @@ const sample: SceneDocument = {
 export default function App() {
   const [history, setHistory] = useState(() => ({ past: [] as SceneDocument[], doc: loadActiveScene() ?? sample, future: [] as SceneDocument[] }));
   const doc = history.doc;
+  Object.assign(window, { __doc: doc }); // dipakai tests/e2e.py
+  const shown = useMemo(() => ({ ...doc, objects: doc.objects.filter((o) => o.visible !== false) }), [doc]);
   const [mode, setMode] = useState<TransformMode>('translate');
   const commit = (objects: SceneNode[]) =>
     setHistory((h) => ({ past: [...h.past.slice(-49), h.doc], doc: { ...h.doc, objects }, future: [] }));
@@ -23,15 +27,32 @@ export default function App() {
   const [treeOpen, setTreeOpen] = useState(false);
   const selected = doc.objects.find((o) => o.id === selectedId);
 
-  const add = (primitive: PrimitiveKind, name: string) => {
-    const node: SceneNode = { ...sample.objects[0], id: createId(), name, primitive, position: [(doc.objects.length % 3) * 1.2 - 1.2, 0.5, 1.5] };
+  const add = (primitive: PrimitiveKind, base: string) => {
+    let name = base;
+    for (let n = 2; doc.objects.some((o) => o.name === name); n++) name = `${base} ${n}`;
+    const spot = (i: number): Vec3 => [(i % 3) * 1.2 - 1.2, 0.5, 1.5 + Math.floor(i / 3) * 1.2];
+    let i = 0;
+    while (doc.objects.some((o) => Math.hypot(o.position[0] - spot(i)[0], o.position[2] - spot(i)[2]) < 0.6)) i++;
+    const node: SceneNode = { ...sample.objects[0], id: createId(), name, primitive, position: spot(i) };
     commit([...doc.objects, node]);
     setSelectedId(node.id);
+  };
+  const change = (id: string, patch: Partial<SceneNode>) => commit(doc.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+  const rename = (id: string, value: string) => {
+    const name = value.trim();
+    if (name && doc.objects.some((o) => o.id === id && o.name !== name)) change(id, { name });
+  };
+  const toggle = (id: string) => change(id, { visible: doc.objects.find((o) => o.id === id)?.visible === false });
+  const transform = (id: string, patch: Pick<SceneNode, 'position' | 'rotation' | 'scale'>) => {
+    const node = doc.objects.find((o) => o.id === id);
+    const same = (a: Vec3, b: Vec3) => a.every((v, i) => Math.abs(v - b[i]) < 0.002);
+    if (node && !(same(node.position, patch.position) && same(node.rotation, patch.rotation) && same(node.scale, patch.scale))) change(id, patch);
   };
   const remove = () => { if (selected) { commit(doc.objects.filter((o) => o.id !== selected.id)); setSelectedId(null); } };
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); (e.shiftKey ? redo : undo)(); }
       else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); }
@@ -49,10 +70,9 @@ export default function App() {
       </header>
       <aside className={`panel tree${treeOpen ? ' open' : ''}`}>
         <h2>Hierarki</h2>
-        <p>{doc.objects.length} objek. Daftarnya dibuat di tahap 3.</p>
+        <Hierarchy objects={doc.objects} selectedId={selectedId} onSelect={setSelectedId} onRename={rename} onToggle={toggle} />
       </aside>
-      <Viewport doc={doc} selectedId={selectedId} onSelect={setSelectedId} mode={mode}
-        onTransform={(id, patch) => commit(doc.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)))} />
+      <Viewport doc={shown} selectedId={selectedId} onSelect={setSelectedId} mode={mode} onTransform={transform} />
       <nav className="bar" aria-label="Toolbar">
         {([['translate', 'Geser'], ['rotate', 'Putar'], ['scale', 'Skala']] as const).map(([m, label]) => (
           <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>
