@@ -4,7 +4,8 @@ import Hierarchy from './ui/Hierarchy';
 import Inspector from './ui/Inspector';
 import './ui/panels.css';
 import { flatten, reparent, subtree, toLocal } from './ui/tree';
-import { loadActiveScene } from './engine/storage';
+import FileMenu from './ui/FileMenu';
+import { loadScene, saveScene } from './ui/persist';
 import { DEFAULT_BEHAVIOR, DEFAULT_ENVIRONMENT, DEFAULT_MATERIAL, createId, type PrimitiveKind, type SceneDocument, type SceneNode, type TransformMode, type Vec3 } from './types/scene';
 
 const sample: SceneDocument = {
@@ -14,7 +15,7 @@ const sample: SceneDocument = {
 };
 
 export default function App() {
-  const [history, setHistory] = useState(() => ({ past: [] as SceneDocument[], doc: loadActiveScene() ?? sample, future: [] as SceneDocument[] }));
+  const [history, setHistory] = useState(() => ({ past: [] as SceneDocument[], doc: loadScene() ?? sample, future: [] as SceneDocument[] }));
   const doc = history.doc;
   Object.assign(window, { __doc: doc }); // dipakai tests/e2e.py
   const shown = useMemo(() => ({ ...doc, objects: flatten(doc.objects) }), [doc]);
@@ -28,6 +29,11 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [treeOpen, setTreeOpen] = useState(false);
   const selected = doc.objects.find((o) => o.id === selectedId);
+  useEffect(() => saveScene(doc), [doc]);
+  const load = (next: SceneDocument) => {
+    setHistory((h) => ({ past: [...h.past.slice(-49), h.doc], doc: next, future: [] }));
+    setSelectedId(null);
+  };
 
   const add = (primitive: PrimitiveKind, base: string) => {
     let name = base;
@@ -74,6 +80,7 @@ export default function App() {
     <div className="app">
       <header className="top">
         NiceFox <small>{doc.name}</small>
+        <FileMenu doc={doc} onLoad={load} />
         <button className="toggle" aria-expanded={treeOpen} onClick={() => setTreeOpen(!treeOpen)}>Hierarki</button>
       </header>
       <aside className={`panel tree${treeOpen ? ' open' : ''}`}>
