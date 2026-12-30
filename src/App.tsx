@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Viewport from './ui/Viewport';
 import Hierarchy from './ui/Hierarchy';
 import './ui/panels.css';
+import { flatten, reparent, subtree, toLocal } from './ui/tree';
 import { loadActiveScene } from './engine/storage';
 import { DEFAULT_BEHAVIOR, DEFAULT_ENVIRONMENT, DEFAULT_MATERIAL, createId, type PrimitiveKind, type SceneDocument, type SceneNode, type TransformMode, type Vec3 } from './types/scene';
 
@@ -15,7 +16,7 @@ export default function App() {
   const [history, setHistory] = useState(() => ({ past: [] as SceneDocument[], doc: loadActiveScene() ?? sample, future: [] as SceneDocument[] }));
   const doc = history.doc;
   Object.assign(window, { __doc: doc }); // dipakai tests/e2e.py
-  const shown = useMemo(() => ({ ...doc, objects: doc.objects.filter((o) => o.visible !== false) }), [doc]);
+  const shown = useMemo(() => ({ ...doc, objects: flatten(doc.objects) }), [doc]);
   const [mode, setMode] = useState<TransformMode>('translate');
   const commit = (objects: SceneNode[]) =>
     setHistory((h) => ({ past: [...h.past.slice(-49), h.doc], doc: { ...h.doc, objects }, future: [] }));
@@ -45,10 +46,16 @@ export default function App() {
   const toggle = (id: string) => change(id, { visible: doc.objects.find((o) => o.id === id)?.visible === false });
   const transform = (id: string, patch: Pick<SceneNode, 'position' | 'rotation' | 'scale'>) => {
     const node = doc.objects.find((o) => o.id === id);
+    const world = shown.objects.find((o) => o.id === id);
     const same = (a: Vec3, b: Vec3) => a.every((v, i) => Math.abs(v - b[i]) < 0.002);
-    if (node && !(same(node.position, patch.position) && same(node.rotation, patch.rotation) && same(node.scale, patch.scale))) change(id, patch);
+    if (node && world && !(same(world.position, patch.position) && same(world.rotation, patch.rotation) && same(world.scale, patch.scale))) change(id, toLocal(doc.objects, node.parentId, patch));
   };
-  const remove = () => { if (selected) { commit(doc.objects.filter((o) => o.id !== selected.id)); setSelectedId(null); } };
+  const remove = () => {
+    if (!selected) return;
+    const gone = subtree(doc.objects, selected.id);
+    commit(doc.objects.filter((o) => !gone.includes(o.id)));
+    setSelectedId(null);
+  };
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -70,7 +77,8 @@ export default function App() {
       </header>
       <aside className={`panel tree${treeOpen ? ' open' : ''}`}>
         <h2>Hierarki</h2>
-        <Hierarchy objects={doc.objects} selectedId={selectedId} onSelect={setSelectedId} onRename={rename} onToggle={toggle} />
+        <Hierarchy objects={doc.objects} selectedId={selectedId} onSelect={setSelectedId} onRename={rename} onToggle={toggle}
+          onReparent={(id, parentId) => commit(reparent(doc.objects, id, parentId))} />
       </aside>
       <Viewport doc={shown} selectedId={selectedId} onSelect={setSelectedId} mode={mode} onTransform={transform} />
       <nav className="bar" aria-label="Toolbar">
