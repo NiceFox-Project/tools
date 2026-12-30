@@ -1,0 +1,8 @@
+.app .bar{position:static;transform:none;grid-area:view;align-self:start;justify-self:center;margin-top:8px;min-width:0;max-width:calc(100% - 16px)}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree li{display:flex;align-items:center;border-radius:8px}
+.tree li[aria-current]{background:#3a2f28}
+.tree li button{flex:none;background:none;border:0;color:var(--text);padding:10px 8px;font:inherit}
+.tree li .name{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;text-align:left}
+.tree li.off .name{color:var(--mute)}
+.tree li input{flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--fox);border-radius:8px;padding:8px;font:inherit}
