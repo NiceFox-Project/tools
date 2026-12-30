@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Viewport from './ui/Viewport';
 import Hierarchy from './ui/Hierarchy';
+import Inspector from './ui/Inspector';
 import './ui/panels.css';
 import { flatten, reparent, subtree, toLocal } from './ui/tree';
 import { loadActiveScene } from './engine/storage';
@@ -94,8 +95,7 @@ export default function App() {
       </nav>
       {selected && (
         <aside className="panel inspect">
-          <h2>{selected.name}</h2>
-          <p>Pengaturan objek dibuat di tahap 4.</p>
+          <Inspector key={selected.id} node={selected} onChange={(patch) => change(selected.id, patch)} />
         </aside>
       )}
     </div>
