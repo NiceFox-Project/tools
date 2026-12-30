@@ -1,8 +1,15 @@
 .app .bar{width:auto;position:static;transform:none;grid-area:view;align-self:start;justify-self:center;margin-top:8px;min-width:0;max-width:calc(100% - 16px)}
 .tree ul{list-style:none;margin:0;padding:0}
-.tree li{display:flex;align-items:center;border-radius:8px}
-.tree li[aria-current]{background:#3a2f28}
-.tree li button{flex:none;background:none;border:0;color:var(--text);padding:10px 8px;font:inherit}
-.tree li .name{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;text-align:left}
+.tree .row{display:flex;align-items:center;border-radius:8px}
+.tree li[aria-current]>.row{background:#3a2f28}
+.tree .row button{flex:none;background:none;border:0;color:var(--text);padding:10px 8px;font:inherit}
+.tree .row .name{flex:1;min-width:60px;overflow-x:auto;white-space:nowrap;text-align:left}
 .tree li.off .name{color:var(--mute)}
-.tree li input{flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--fox);border-radius:8px;padding:8px;font:inherit}
+.tree .row input{flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--fox);border-radius:8px;padding:8px;font:inherit}
+.tree ul ul{margin-left:14px}
+.tree ul ul>li{position:relative;padding-left:12px}
+.tree ul ul>li::before{content:'';position:absolute;left:0;top:0;bottom:0;border-left:1px solid var(--mute)}
+.tree ul ul>li:last-child::before{bottom:auto;height:20px}
+.tree ul ul>li::after{content:'';position:absolute;left:0;top:20px;width:10px;border-top:1px solid var(--mute)}
+.tree .parent{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:var(--mute)}
+.tree .parent select{flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
