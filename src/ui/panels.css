@@ -1,4 +1,4 @@
-.app .bar{position:static;transform:none;grid-area:view;align-self:start;justify-self:center;margin-top:8px;min-width:0;max-width:calc(100% - 16px)}
+.app .bar{width:auto;position:static;transform:none;grid-area:view;align-self:start;justify-self:center;margin-top:8px;min-width:0;max-width:calc(100% - 16px)}
 .tree ul{list-style:none;margin:0;padding:0}
 .tree li{display:flex;align-items:center;border-radius:8px}
 .tree li[aria-current]{background:#3a2f28}
